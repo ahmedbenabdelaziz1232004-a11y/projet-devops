@@ -1,0 +1,81 @@
+pipeline {
+    agent any
+
+    triggers {
+        pollSCM('H/2 * * * *')
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('1. Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('2. Setup') {
+            steps {
+                bat 'docker version'
+                bat 'if not exist Dockerfile exit /b 1'
+                bat 'if not exist package.json exit /b 1'
+            }
+        }
+
+        stage('3. Build') {
+            steps {
+                script {
+                    def result = bat(
+                        returnStatus: true,
+                        script: 'docker build -t coffee-shop-dev:dev-%BUILD_NUMBER% . > docker-build.log 2>&1'
+                    )
+                    bat 'type docker-build.log'
+                    if (result != 0) {
+                        error('Docker build failed')
+                    }
+                }
+            }
+        }
+
+        stage('4. Run Docker') {
+            steps {
+                bat 'docker run -d --name coffee-shop-dev-%BUILD_NUMBER% -p 18082:80 coffee-shop-dev:dev-%BUILD_NUMBER%'
+            }
+        }
+
+        stage('5. Smoke Test') {
+            steps {
+                script {
+                    try {
+                        bat 'timeout /t 5 /nobreak >NUL'
+                        bat 'curl.exe --fail http://127.0.0.1:18082/ -o NUL'
+                        writeFile file: 'smoke-result.txt', text: 'PASSED - Application is responding'
+                    } catch (err) {
+                        writeFile file: 'smoke-result.txt', text: 'FAILED - Application did not respond'
+                        throw err
+                    }
+                }
+            }
+        }
+
+        stage('6. Archive Artifacts') {
+            steps {
+                writeFile file: 'pipeline-report.txt',
+                    text: "DEV Pipeline - Build ${env.BUILD_NUMBER}\n"
+                archiveArtifacts artifacts: 'docker-build.log,smoke-result.txt,pipeline-report.txt',
+                    allowEmptyArchive: true
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: 'docker-build.log,smoke-result.txt,pipeline-report.txt',
+                allowEmptyArchive: true
+            bat 'docker rm -f coffee-shop-dev-%BUILD_NUMBER% >NUL 2>&1 || exit /b 0'
+        }
+    }
+}
