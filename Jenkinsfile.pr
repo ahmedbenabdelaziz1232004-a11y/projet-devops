@@ -46,7 +46,7 @@ pipeline {
             steps {
                 script {
                     try {
-                        bat 'timeout /t 5 /nobreak >NUL'
+                        bat 'powershell -NoProfile -Command "Start-Sleep -Seconds 5"'
                         bat 'curl.exe --fail http://127.0.0.1:18081/ -o NUL'
                         writeFile file: 'smoke-result.txt', text: 'PASSED - Application is responding'
                     } catch (err) {
