@@ -1,0 +1,35 @@
+/* Appliquer la police Poppins à toute l'application */
+body {
+  font-family: 'Poppins', sans-serif;
+  
+  /* Dégradé de couleurs chaudes (tons café/crème) avec une texture à peine visible */
+  background: linear-gradient(135deg, #fdfbf7 0%, #f4e9df 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
+  color: #3e2723; /* Marron très foncé pour le texte, plus doux que le noir pur */
+}
+
+/* Effet de survol sur les cartes produits */
+.product-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.product-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important;
+}
+
+/* Améliorer l'apparence des cartes, tableaux et alertes */
+.card, .table-responsive, .alert {
+  border: none;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+  background-color: #ffffff; /* Blanc pur pour bien ressortir sur le fond crème */
+  border-radius: 12px; /* Bords légèrement arrondis */
+}
+
+/* Un peu d'espace et d'ombre pour la barre de filtres */
+.bg-white.rounded {
+  background-color: #ffffff !important;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.05) !important;
+  border-radius: 12px !important;
+}
