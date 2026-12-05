@@ -1,0 +1,88 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('1. Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('2. Setup') {
+            steps {
+                bat 'docker version'
+
+                script {
+                    def tag = env.TAG_NAME ?: env.BRANCH_NAME
+
+                    if (!tag || !(tag ==~ /^v[0-9]+\.[0-9]+\.[0-9]+$/)) {
+                        error('Invalid release tag. Expected format: v1.0.0')
+                    }
+
+                    env.RELEASE_TAG = tag
+                }
+
+                bat 'if not exist Dockerfile exit /b 1'
+            }
+        }
+
+        stage('3. Build') {
+            steps {
+                script {
+                    def result = bat(
+                        returnStatus: true,
+                        script: 'docker build -t coffee-shop-release:%RELEASE_TAG% . > docker-build.log 2>&1'
+                    )
+                    bat 'type docker-build.log'
+                    if (result != 0) {
+                        error('Docker build failed')
+                    }
+                }
+            }
+        }
+
+        stage('4. Run Docker') {
+            steps {
+                bat 'docker run -d --name coffee-shop-release-%BUILD_NUMBER% -p 18083:80 coffee-shop-release:%RELEASE_TAG%'
+            }
+        }
+
+        stage('5. Smoke Test') {
+            steps {
+                script {
+                    try {
+                        bat 'powershell -NoProfile -Command "Start-Sleep -Seconds 5"'
+                        bat 'curl.exe --fail http://127.0.0.1:18083/ -o NUL'
+                        writeFile file: 'smoke-result.txt', text: 'PASSED - Release application is responding'
+                    } catch (err) {
+                        writeFile file: 'smoke-result.txt', text: 'FAILED - Release application did not respond'
+                        throw err
+                    }
+                }
+            }
+        }
+
+        stage('6. Archive Artifacts') {
+            steps {
+                writeFile file: 'release-report.txt',
+                    text: "Release Pipeline\nVersion: ${env.RELEASE_TAG}\nBuild: ${env.BUILD_NUMBER}\n"
+
+                archiveArtifacts artifacts: 'docker-build.log,smoke-result.txt,release-report.txt',
+                    allowEmptyArchive: true
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: 'docker-build.log,smoke-result.txt,release-report.txt',
+                allowEmptyArchive: true
+            bat 'docker rm -f coffee-shop-release-%BUILD_NUMBER% >NUL 2>&1 || exit /b 0'
+        }
+    }
+}
